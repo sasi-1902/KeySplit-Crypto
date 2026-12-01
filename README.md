@@ -1,62 +1,149 @@
-# KeySplit - Distributed Cryptographic Key Sharing
+# KeySplit — Threshold Cryptographic Key Sharing
 
-## Project Overview
+Shamir's Secret Sharing (SSS) is a threshold cryptographic scheme that divides a secret into multiple shares. Any authorized threshold of shares can reconstruct the secret, while fewer shares reveal no information about it under the mathematical assumptions of the scheme.
 
-KeySplit is a proof-of-concept system designed to enhance authentication security in high-risk transactions by implementing a distributed cryptographic mechanism using Shamir’s Secret Sharing (SSS). Instead of storing the full cryptographic key in a single location, the key is split into multiple parts and distributed across trusted entities. The original key is reconstructed only when a threshold number of valid shares are retrieved.
+KeySplit is an academic implementation of SSS in Python, integrated with RSA-based share distribution and authenticated retrieval in a single-process simulation.
 
-This approach eliminates single points of failure and protects against attacks such as phishing, SIM-swapping, and man-in-the-middle exploits.
+## Objectives
 
-## Features
+- Implement secret splitting and reconstruction using finite-field arithmetic and Lagrange interpolation.
+- Explore threshold-based key distribution and authenticated share retrieval.
+- Evaluate reconstruction under participant unavailability, invalid signatures and modified shares.
 
-- Secret sharing and reconstruction using Shamir's Secret Sharing algorithm
-- Distributed key storage across trusted entities
-- Threshold-based key reconstruction
-- Encrypted communication between components
-- Transaction authorization using reconstructed keys
+## Shamir's Secret Sharing
 
-## How It Works
+```mermaid
+flowchart LR
+    A["🔑 Secret"] --> B["Split: 3-of-5"]
+    B --> P1["👤 Share 1"]
+    B --> P2["👤 Share 2"]
+    B --> P3["👤 Share 3"]
+    B --> P4["👤 Share 4"]
+    B --> P5["👤 Share 5"]
+    P1 --> R["Reconstruct: any 3 shares"]
+    P3 --> R
+    P5 --> R
+    R --> S["🔑 Recovered secret"]
+```
 
-1. The system divides a cryptographic key into multiple shares.
-2. Each share is securely stored with a different trusted source (e.g., local device, cloud, hardware token).
-3. When a user initiates a sensitive operation, the system:
-   - Authenticates the user
-   - Requests a threshold number of valid key shares
-   - Reconstructs the key
-   - Authorizes the transaction using the reconstructed key
+### Polynomial and shares
 
-At no point is the full key stored or exposed in one place.
+For a threshold `k` and `n` participants, the secret `s` is embedded as the constant term of a random polynomial over the prime field $\mathbb{F}_p$:
 
-## Technologies Used
+$$
+f(x)=s+\sum_{j=1}^{k-1}a_jx^j\pmod p
+$$
 
-- Python
-- Cryptography libraries (e.g., `cryptography`, `pycryptodome`)
-- JSON for configuration and communication
-- Command-line interface for testing and demonstration
+KeySplit uses the Mersenne prime $p=2^{521}-1$ and a 256-bit secret. The coefficients $a_j$ are independently sampled uniformly from the field. Each share is a point $(i,f(i))$, where $i\in\{1,\ldots,n\}$ and $2\leq k\leq n\leq255$.
 
+The secret is reconstructed from `k` distinct shares using Lagrange interpolation at $x=0$:
 
-## Getting Started
+$$
+s=f(0)=\sum_{i=1}^{k}y_i\prod_{j\ne i}\frac{-x_j}{x_i-x_j}\pmod p
+$$
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/sasi-1902/KeySplit-Crypto.git
-   cd KeySplit-Crypto
+All divisions are modular inverses in the prime field. Shares are encoded as a decimal index followed by a hyphen and a fixed-width, 131-character hexadecimal field value. Additional shares, when supplied, are checked for consistency with the reconstructed polynomial.
 
-2. Install dependencies:
+## KeySplit architecture
 
-   ```bash
-   pip install -r requirements.txt
+```mermaid
+flowchart TD
+    A[Requester]
+    B[Key generation and distribution]
 
-3. Run the main program:
+    subgraph C["Simulated participants"]
+        T1[Entity 1]
+        T2[Entity 2]
+        T3[Entity 3]
+        T4[Entity 4]
+        T5[Entity 5]
+    end
 
-   ```bash
-   python main.py
+    A -->|Signed requests| C
+    B -->|Encrypted shares| C
+    C --> D[Authenticated share retrieval]
+    D --> E[Key reconstruction]
+    E --> F[Transaction result]
+```
 
-# Future Improvements
-Build a web interface for visualization and usage
+### Cryptographic primitives
 
-Add support for secure cloud-based share storage
+| Primitive | Role | Implementation |
+| --- | --- | --- |
+| Shamir's Secret Sharing | Threshold splitting and reconstruction | Custom Python finite-field arithmetic |
+| Cryptographically secure randomness | Secret, polynomial coefficients, session IDs and nonces | Python `secrets` |
+| RSA-2048 | Separate participant encryption and signing keys; requester signing key | PyCA `cryptography` |
+| RSA-OAEP with SHA-256 | Encrypt and decrypt distributed shares | PyCA `cryptography` |
+| RSA-PSS with SHA-256 | Sign and verify requests and responses | PyCA `cryptography` |
+| Constant-time byte comparison | Compare reconstructed and original keys | Python `hmac.compare_digest` |
 
-Integrate with blockchain smart contracts for audit logging
+Session-specific grants bind each encrypted share to an authorized requester public key. Signed messages include session and participant identifiers and a request nonce; requests also include a timestamp. These checks support authentication and replay rejection within the simulation.
 
-Extend the tool for multi-party authorization workflows
+## Setup and execution
 
+**Prerequisites:** Python 3.13.3 (tested), pip and Git if cloning the repository.
+
+From the project root, create and activate a virtual environment:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+On Windows, activate using `.venv\Scripts\Activate.ps1` in PowerShell instead.
+
+Run the demonstration:
+
+```bash
+python transaction.py
+```
+
+### Execution workflow
+
+```mermaid
+flowchart LR
+    A["1. Generate keys"] --> B["2. Split secret"]
+    B --> C["3. Encrypt and assign shares"]
+    C --> D["4. Request and authenticate"]
+    D --> E["5. Decrypt and sign responses"]
+    E --> F["6. Verify responses and close grants"]
+    F --> G{"7. Enough accepted shares?"}
+    G -->|Yes| H["8. Reconstruct and validate key"]
+    G -->|No| I["Insufficient shares"]
+    H --> J["9. Report success or failure"]
+    I --> J
+```
+
+The demonstration uses five participants and a threshold of three. It runs two scenarios: all participants available (successful recovery) and three participants offline (insufficient shares). Outcomes and participant rejection reasons are recorded in `transactions.log` without intentionally logging secret keys or share values.
+
+## Tests performed
+
+- Mathematical correctness and threshold reconstruction tests.
+- Share encoding, input validation and boundary tests.
+- Cryptographic encryption, decryption and signature verification tests.
+- Protocol integration, session isolation and replay protection tests.
+- Fault injection and reconstruction failure tests.
+- Exception handling, import safety and sensitive-output regression tests.
+
+To run the test suite:
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest tests/ -q
+```
+
+## Scope and limitations
+
+KeySplit is a single-process academic simulation, not a production distributed key management system. The dealer and participant state are trusted, and participant availability is simulated. Valid signatures authenticate responses but do not prove that a share matches the one originally issued. Inconsistent surplus shares cause reconstruction to fail; malicious shares are not identified or corrected. Replay state is in memory and is not pruned. The implementation does not provide secure memory erasure or side-channel resistance guarantees.
+
+## Ongoing work
+
+- Refinement of protocol architecture and system modelling.
+- Performance and resilience evaluation under varying workloads.
+- Exploration of stronger share validation and security mechanisms.
+- Improvements to experimentation, visualization and usability.
+
+## License
+
+See [LICENSE](LICENSE).

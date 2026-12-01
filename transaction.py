@@ -1,54 +1,3 @@
-"""Single-process simulation of threshold key distribution and retrieval.
-
-A dealer generates a 32-byte transaction key, splits it with shamir.py and
-encrypts one share to each participant. For each session the dealer also
-installs a grant in the participant's own state: the encrypted share plus the
-public key of the requester authorised for that session. A requesting user then
-asks every participant for its share; each participant checks the request
-against its grant, decrypts its share and returns it signed. The dealer accepts
-only authenticated responses and reconstructs the key once enough are accepted.
-
-Terminology. These three things are easily conflated and must stay separate:
-
-* Authenticated response: the response signature verifies under the registered
-  public key of the expected participant, over a transcript bound to this
-  session, this participant and this request's nonce. It proves who signed and
-  for which request. It does not show that the share inside is right.
-* Structurally valid share: the share parses and is consistent under shamir.py
-  (format, ranges, unique indices, surplus shares on the same polynomial). This
-  is checked only at reconstruction and is not cryptographic evidence of
-  anything.
-* Authentic share: the share equals the one the dealer issued. NOT established
-  by this module. A participant (or anyone holding its signing key) can sign a
-  wrong share; that is an authenticated response carrying an inauthentic share,
-  and it may even be structurally valid. See shamir.py.
-
-Participant authentication means the participant proved possession of its
-registered signing key over a fresh challenge (the request nonce); it is only as
-strong as the registry mapping IDs to keys. In the other direction, participants
-authenticate the requester's key only; there is no user management.
-
-Session binding: a participant answers a request only for a session it holds a
-grant for, verifies the request signature against the requester key stored in
-that grant (never against anything carried by the request), and decrypts only
-the ciphertext stored in that grant. Requests for unknown or closed sessions are
-refused. Grants are removed when the run ends.
-
-Trust assumptions: everything runs in one process, so the dealer sees every
-private key and plaintext share and encrypting shares protects nothing in
-practice (it models transport only). Participant grants and the registry of
-signing public keys are trusted simulation state. Keys are ephemeral and never
-written to disk. Python cannot reliably erase secrets from memory, so no wiping
-is attempted. Replay protection (a per-participant set of seen nonces and a
-timestamp window) lives in memory only.
-
-Simulation limitation: Participant.seen_nonces is never pruned, so it grows by
-one entry per accepted request for the lifetime of the Participant object. That
-is acceptable for a short-lived simulation; a long-running participant would
-drop nonces older than the timestamp window, since older requests are refused
-anyway.
-"""
-
 import hmac
 import logging
 import secrets
@@ -139,7 +88,7 @@ class TransactionResult:
 # === Keys and encoding ===
 
 def _encode(*fields: bytes) -> bytes:
-    """Length-prefix each field so field boundaries cannot be confused."""
+    #Length-prefix each field so field boundaries cannot be confused.
     return b"".join(len(f).to_bytes(4, "big") + f for f in fields)
 
 
@@ -178,13 +127,6 @@ def encrypt_share(share: str, pub: RSAPublicKey) -> bytes:
 def grant_share(
     p: Participant, session_id: str, encrypted_share: bytes, requester_pub: RSAPublicKey
 ) -> None:
-    """Dealer side: open a session on a participant.
-
-    Rejects a session ID that is currently active on this participant. Uniqueness
-    over history is NOT enforced: once a session is closed its ID could be granted
-    again, so callers must supply fresh IDs (run_transaction uses 128 random bits).
-    Replays of old requests are still stopped by Participant.seen_nonces.
-    """
     if session_id in p.sessions:
         raise ValueError("session already exists")
     p.sessions[session_id] = ShareGrant(encrypted_share, requester_pub)
@@ -278,12 +220,6 @@ def respond_to_request(
 def verify_response(
     resp: ShareResponse, request: ShareRequest, signer_pub: RSAPublicKey, expected_index: int
 ) -> str | None:
-    """Dealer side: return None if the response is authenticated, else the reason.
-
-    Checks that the response is bound to this request and signed by the
-    participant's registered key, and that it carries the assigned index. It says
-    nothing about whether the share is structurally valid or authentic.
-    """
     if resp.entity_id != request.entity_id:
         return "participant mismatch"
     if resp.session_id != request.session_id:
@@ -316,11 +252,6 @@ def run_transaction(
     behaviors: Mapping[str, Behavior] | None = None,
     now: Callable[[], float] = time.time,
 ) -> TransactionResult:
-    """Deal a fresh key, collect and verify shares, and try to reconstruct it.
-
-    The reconstructed key is compared with the original in constant time and
-    never returned or logged.
-    """
     ids = [p.id for p in participants]
     _check_unique_ids(ids)
     behaviors = dict(behaviors or {})

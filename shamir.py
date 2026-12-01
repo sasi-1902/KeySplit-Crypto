@@ -1,7 +1,4 @@
 """Shamir's Secret Sharing over the prime field GF(p), p = 2**521 - 1.
-
-Mathematical assumptions
-------------------------
 * p = 2**521 - 1 (Mersenne prime M521). A 32-byte secret is an integer below
   2**256, which is far below p, so it is a valid field element.
 * split_secret embeds the secret as the constant term of a random polynomial of
@@ -11,29 +8,7 @@ Mathematical assumptions
 * Shares are evaluations at the distinct, non-zero indices 1..num_shares.
   Distinct indices below p make every Lagrange denominator invertible.
 * reconstruct_secret interpolates at x = 0 (Lagrange) from exactly `threshold`
-  shares.
-
-Security limitations
---------------------
-* Validation here is STRUCTURAL: types, formats, ranges, uniqueness, share
-  count, and (when extra shares are supplied) polynomial consistency. It is NOT
-  cryptographic share integrity or authentication. Plain Shamir sharing has
-  neither: a holder of a share who knows the other shares can shift the
-  reconstructed secret by a chosen amount, and the result can still be a valid
-  32-byte value. Integrity and authenticity must be provided by the caller.
-* The 2**256 range check on the recovered value rejects accidentally wrong or
-  corrupted share sets. If an incorrect reconstruction is modelled as uniformly
-  distributed over GF(p), it passes the check with probability about 2**-265.
-  That model does not hold for a deliberate adversary, who can choose a
-  modification that keeps the result in range, so the check offers no
-  protection against one.
-* Python integers are not constant-time, and Python offers no reliable way to
-  erase secrets from memory. Side channels and memory wiping are out of scope.
-
-Share format: "<index>-<y>" where <index> is a canonical decimal integer in
-1..255 (no sign, no leading zeros) and <y> is exactly 131 lowercase hex digits,
-the field value as a zero-padded integer below p.
-"""
+  shares. """
 
 import secrets
 from collections.abc import Sequence
@@ -62,13 +37,8 @@ def _check_threshold(threshold: object) -> int:
 
 
 def split_secret(secret: bytes, *, threshold: int, num_shares: int) -> list[str]:
-    """Split a 32-byte secret into `num_shares` shares, any `threshold` of which
-    reconstruct it.
-
-    Requires 2 <= threshold <= num_shares <= 255. Raises TypeError for wrongly
-    typed arguments and ValueError for out-of-range values or a secret that is
-    not exactly 32 bytes. Returns share strings of the form "<index>-<y>".
-    """
+    #Split a 32-byte secret into `num_shares` shares, any `threshold` of which reconstruct it. 
+    # Requires 2 <= threshold <= num_shares <= 255.
     if not isinstance(secret, bytes):
         raise TypeError(f"secret must be bytes, got {type(secret).__name__}")
     if len(secret) != SECRET_BYTES:
@@ -91,7 +61,7 @@ def split_secret(secret: bytes, *, threshold: int, num_shares: int) -> list[str]
 
 
 def _parse_share(share: str) -> tuple[int, int]:
-    """Strictly parse "<index>-<y>" into (index, y). Raises TypeError/ValueError."""
+    #Strictly parse "<index>-<y>" into (index, y). Raises TypeError/ValueError.
     if not isinstance(share, str):
         raise TypeError(f"share must be str, got {type(share).__name__}")
     parts = share.split("-")
@@ -114,7 +84,7 @@ def _parse_share(share: str) -> tuple[int, int]:
 
 
 def _lagrange_at(points: Sequence[tuple[int, int]], x: int) -> int:
-    """Evaluate at x the unique polynomial through `points` (distinct x-coords)."""
+    #Evaluate at x the unique polynomial through `points` (distinct x-coords).
     total = 0
     for j, (xj, yj) in enumerate(points):
         num = 1
@@ -128,17 +98,7 @@ def _lagrange_at(points: Sequence[tuple[int, int]], x: int) -> int:
 
 
 def reconstruct_secret(shares: Sequence[str], *, threshold: int) -> bytes:
-    """Reconstruct the 32-byte secret from at least `threshold` shares.
-
-    `threshold` is supplied by the caller (shares do not carry it). The secret is
-    interpolated from the `threshold` lowest-index shares; any additional shares
-    must lie on the same polynomial. Raises TypeError for wrongly typed input and
-    ValueError for malformed, duplicate or insufficient shares, inconsistent
-    extra shares, or a recovered value that is not a valid 32-byte secret.
-
-    Structural validation only: this does not authenticate shares or prove
-    integrity (see the module docstring).
-    """
+    #Reconstruct the 32-byte secret from at least `threshold` shares.
     k = _check_threshold(threshold)
     if isinstance(shares, (str, bytes)) or not isinstance(shares, Sequence):
         raise TypeError("shares must be a sequence of str")
