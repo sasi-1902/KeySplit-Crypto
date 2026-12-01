@@ -133,9 +133,15 @@ python -m pip install -r requirements-dev.txt
 python -m pytest tests/ -q
 ```
 
-## Scope and limitations
+## Scope and Limitations
 
-KeySplit is a single-process academic simulation, not a production distributed key management system. The dealer and participant state are trusted, and participant availability is simulated. Valid signatures authenticate responses but do not prove that a share matches the one originally issued. Inconsistent surplus shares cause reconstruction to fail; malicious shares are not identified or corrected. Replay state is in memory and is not pruned. The implementation does not provide secure memory erasure or side-channel resistance guarantees.
+KeySplit is an academic, single-process simulation of threshold-based cryptographic key sharing. Its current scope is limited by the following:
+
+- **Formal verification:** Protocol correctness and security properties have not been formally verified.
+- **Verifiable Secret Sharing (VSS):** Share authenticity and malicious-share identification are not established.
+- **Fault tolerance and liveness:** Distributed execution, network partitions and recovery guarantees remain unevaluated.
+- **Performance evaluation:** Discrete event simulation, network emulation and systematic latency and throughput benchmarking remain outside the current scope.
+- **Implementation security:** Side-channel resistance, secure memory management and persistent replay protection have not been established.
 
 ## Ongoing work
 
@@ -144,6 +150,16 @@ KeySplit is a single-process academic simulation, not a production distributed k
 - Exploration of stronger share validation and security mechanisms.
 - Improvements to experimentation, visualization and usability.
 
+## Author
+
+**Sasi Deepika Eluri**
+
+- [GitHub](https://github.com/sasi-1902)
+- [LinkedIn](https://www.linkedin.com/in/sasi-deepika-eluri/)
+- Email: [esasideepika@gmail.com](mailto:esasideepika@gmail.com)
+
 ## License
 
 See [LICENSE](LICENSE).
+
+
