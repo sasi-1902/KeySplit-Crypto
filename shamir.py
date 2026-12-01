@@ -37,7 +37,7 @@ def _check_threshold(threshold: object) -> int:
 
 
 def split_secret(secret: bytes, *, threshold: int, num_shares: int) -> list[str]:
-    #Split a 32-byte secret into `num_shares` shares, any `threshold` of which reconstruct it. 
+    #Split a 32-byte secret into `num_shares` shares, any `threshold` of which reconstruct it.
     # Requires 2 <= threshold <= num_shares <= 255.
     if not isinstance(secret, bytes):
         raise TypeError(f"secret must be bytes, got {type(secret).__name__}")
