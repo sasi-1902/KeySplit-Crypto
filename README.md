@@ -150,10 +150,11 @@ KeySplit is an academic, single-process simulation of threshold-based cryptograp
 - Exploration of stronger share validation and security mechanisms.
 - Improvements to experimentation, visualization and usability.
 
-## Author
+## Maintainer
+
+Originally developed as an undergraduate group project and subsequently refactored and independently maintained.
 
 **Sasi Deepika Eluri**
-
 - [GitHub](https://github.com/sasi-1902)
 - [LinkedIn](https://www.linkedin.com/in/sasi-deepika-eluri/)
 - Email: [esasideepika@gmail.com](mailto:esasideepika@gmail.com)
