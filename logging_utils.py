@@ -14,6 +14,3 @@ def setup_logging(log_file="transactions.log"):
         file_handler = logging.FileHandler(log_path)
         file_handler.setFormatter(formatter)
         logger.addHandler(file_handler)
-
-def log_transaction(user_id, action, status):
-    logging.info(f"User:{user_id} - Action:{action} - Status:{status}")

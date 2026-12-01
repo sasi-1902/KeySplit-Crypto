@@ -3,12 +3,14 @@
 *.key
 *.pkl
 *.pickle
+*.p12
+*.pfx
+*.der
 generated_keys/
 *.bin
 
 # Runtime output
 *.log
-transaction.txt
 
 # Environments and caches
 .venv/
